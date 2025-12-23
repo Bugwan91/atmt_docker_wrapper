@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HOST_SRC="${PROJECT_ROOT}/src"
+CONTAINER_ROOT="/var/www/html"
+
+cd "${PROJECT_ROOT}"
+
+# Workaround: remove "php" if passed as the first argument by the extension
+if [[ "${1:-}" == "php" ]]; then
+    shift
+fi
+
+# Workaround: remove "--colors=never" if passed (it might be passed by the extension)
+# We want to filter it out or let phpunit handle it, but sometimes it causes issues if passed to php binary
+# Actually, the error "Test file "php" not found" suggests "php" is being treated as a test file argument to phpunit.
+# The extension executes: [command] [args]
+# If command is bin/phpunit-docker, and args start with "php", then inside the script:
+# docker compose exec ... php vendor/bin/phpunit php ...
+# which means phpunit tries to run a file named "php".
+
+# The previous fix removed "php" from $1.
+# Let's also ensure we don't pass "php" if it appears later or if the extension passes it differently.
+# The error "Test file "php" not found" confirms that "php" is being passed to phpunit as a file argument.
+
+# Re-implement argument filtering to be more robust against "php" argument
+filtered_args=()
+for arg in "$@"; do
+    if [[ "$arg" == "php" ]]; then
+        continue
+    fi
+    filtered_args+=("$arg")
+done
+set -- "${filtered_args[@]}"
+
+# Translate host paths (e.g., /.../automoto_site2/src/...) to container paths (/var/www/html/...)
+translated_args=()
+for arg in "$@"; do
+	if [[ "$arg" == "${HOST_SRC}"* ]]; then
+		translated_args+=("${CONTAINER_ROOT}${arg#${HOST_SRC}}")
+	else
+		translated_args+=("${arg}")
+	fi
+done
+
+docker compose exec -T app php vendor/bin/phpunit "${translated_args[@]}"

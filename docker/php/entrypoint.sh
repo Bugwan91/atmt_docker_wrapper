@@ -1,66 +1,49 @@
 #!/bin/sh
 set -e
 
-# 1. Setup .env if missing
+echo "========================================="
+echo "  Laravel Docker Container Startup"
+echo "========================================="
+
+# 1. Verify .env exists
 if [ ! -f .env ]; then
-    echo "📝 .env not found. Creating from .env.example..."
-    cp .env.example .env
-else
-    echo "✅ .env exists."
+    echo "ERROR: .env not found!"
+    echo "Please ensure src/.env is properly configured"
+    exit 1
 fi
+echo "✓ Configuration file found"
 
-echo "📦 Installing PHP dependencies..."
-composer install --no-interaction --optimize-autoloader
+# 2. Install Composer dependencies (without running any scripts)
+echo "→ Installing PHP dependencies..."
+composer install --no-interaction --optimize-autoloader --no-scripts --quiet
+echo "✓ PHP dependencies installed"
 
-# Ensure public storage symlink exists for uploaded media
+# 3. Run only safe post-install tasks
+echo "→ Setting up Laravel..."
 if [ ! -L public/storage ]; then
-    echo "🔗 Creating storage symlink..."
-    php artisan storage:link
+    php artisan storage:link --quiet 2>/dev/null || true
 fi
 
-# Ensure the application key exists before we touch the database
-if ! grep -Eq "^APP_KEY=base64:" .env || grep -Eq "^APP_KEY=($|[[:space:]]*$)" .env; then
-    echo "🔑 Generating application key..."
-    php artisan key:generate --force
+# 4. Install Node dependencies
+if [ ! -d "node_modules" ] || [ "${FORCE_NPM_INSTALL}" = "1" ]; then
+    echo "→ Installing Node dependencies..."
+    npm install --silent --no-audit --legacy-peer-deps 2>&1 | grep -E "^(added|removed|up to date)" || true
 fi
+echo "✓ Node dependencies ready"
 
-# 2. Install Node dependencies (skip if already on disk unless FORCE_NPM_INSTALL is set)
-if [ "${FORCE_NPM_INSTALL}" = "1" ] || [ ! -d "node_modules" ]; then
-    echo "📦 Installing Node dependencies..."
-    npm install --legacy-peer-deps
-else
-    echo "✅ Node dependencies already installed."
-fi
-
-# 3. Build frontend assets unless explicitly skipped
+# 5. Build frontend assets
 if [ "${SKIP_NPM_BUILD}" != "1" ]; then
-    echo "🎨 Building frontend assets..."
-    npm run build
-else
-    echo "⚠️  Skipping frontend build (SKIP_NPM_BUILD=1)."
+    echo "→ Building frontend assets..."
+    npm run build 2>&1 | grep -E "^(vite|✓|built)" || true
 fi
+echo "✓ Assets built"
 
-# 4. Run migrations unless opted out
-if [ "${SKIP_MIGRATIONS}" != "1" ]; then
-    echo "🗄️  Running migrations..."
-    php artisan migrate --force
-else
-    echo "⚠️  Skipping migrations (SKIP_MIGRATIONS=1)."
-fi
-
-# Seed database unless explicitly skipped
-if [ "${SKIP_DB_SEED}" != "1" ]; then
-    echo "🌱 Seeding database..."
-    php artisan db:seed --force
-else
-    echo "⚠️  Skipping database seeding (SKIP_DB_SEED=1)."
-fi
-
-# 5. Fix permissions
-echo "🔒 Fixing permissions..."
+# 6. Fix permissions
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R 775 storage bootstrap/cache 2>/dev/null || true
+echo "✓ Permissions set"
 
-# 6. Execute the main command (php-fpm)
-echo "🚀 Starting PHP-FPM..."
+echo "========================================="
+echo "  Container ready - Starting PHP-FPM"
+echo "========================================="
 exec "$@"

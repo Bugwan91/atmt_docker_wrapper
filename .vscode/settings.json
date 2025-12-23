@@ -1,0 +1,11 @@
+{
+  "testExplorer.phpunit.command": "${workspaceFolder}/bin/phpunit-docker",
+  "testExplorer.phpunit.configFile": "${workspaceFolder}/src/phpunit.xml",
+  "testExplorer.phpunit.workingDirectory": "${workspaceFolder}/src",
+  "testExplorer.phpunit.logfile": "${workspaceFolder}/src/storage/logs/phpunit.junit.xml",
+
+  "phpunit.command": "${workspaceFolder}/bin/phpunit-docker",
+  "phpunit.configFile": "${workspaceFolder}/src/phpunit.xml",
+  "phpunit.workingDirectory": "${workspaceFolder}/src",
+  "phpunit.logfile": "${workspaceFolder}/src/storage/logs/phpunit.junit.xml"
+}

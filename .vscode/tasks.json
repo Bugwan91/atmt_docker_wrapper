@@ -1,0 +1,34 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "phpunit: all",
+      "type": "shell",
+      "command": "${workspaceFolder}/bin/phpunit-docker",
+      "options": {
+        "cwd": "${workspaceFolder}/src"
+      },
+      "group": "test",
+      "problemMatcher": "$phpunit",
+      "presentation": {
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "phpunit: current file",
+      "type": "shell",
+      "command": "${workspaceFolder}/bin/phpunit-docker",
+      "args": [
+        "${file}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/src"
+      },
+      "group": "test",
+      "problemMatcher": "$phpunit",
+      "presentation": {
+        "reveal": "always"
+      }
+    }
+  ]
+}
